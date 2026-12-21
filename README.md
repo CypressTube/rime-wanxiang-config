@@ -28,9 +28,11 @@
 
 1. **Lua LevelDB 单实例池化与防损坏保护**（`setting/lua/lib/userdb.lua`、`setting/lua/wanxiang/userdb.lua` 等）：
    - 统一读写单实例池化，消除跨窗口关闭/重开导致的 LevelDB `CURRENT`/`MANIFEST` 竞态损坏，内置相对路径自愈与 30 秒熔断冷却。
-2. **共享 `lua_State` 零膨胀与按键 GC 减负**（`setting/lua/super_*.lua`、`auto_phrase.lua`、`key_binder.lua` 等）：
-   - 按 `schema_id` 跨会话共享正则表、`ReverseDb`、`ReverseLookup`、`Projection` 与规则配置；
-   - 将 `notifier` 闭包与 `Memory` 句柄延迟到窗口首次真实输入时挂载，彻底消除后台瞬态控制台进程泄漏僵尸会话引发的全量 Lua GC 卡顿。
+2. **共享 `lua_State` 零膨胀与按键 GC 减负**（`setting/lua/super_*.lua`、`key_binder.lua` 等）：
+   - 按 `schema_id` 跨会话共享正则表、`ReverseDb`、`ReverseLookup`、`Projection` 与规则配置，消除后台僵尸会话引发的全量 Lua GC 卡顿；
+   - `lua_processor` 延迟到首次真实按键再挂载 `notifier`，`lua_filter` / `lua_translator` 在主线程 `init(env)` 中安全绑定，避免协程生命周期崩溃。
 3. **运维脚本（`weasel/`）**：
    - `weasel\deploy-safe.ps1`：先优雅停止服务落盘、再编译部署并重启。
    - `weasel\repair-lua-db.ps1`：巡检隔离损坏的 Lua `.userdb`，并在键鼠空闲（≥5 分钟）且会话/线程累积较多时优雅重启 `WeaselServer.exe` 回收内存。
+
+> 详细修复对照表与验证结果见：[FIXES.md](./FIXES.md)
