@@ -1,0 +1,21 @@
+# Rime 编译产物与运行时缓存
+setting/build/
+setting/sync/
+setting/user.yaml
+setting/installation.yaml
+
+# 个人词频与 Lua LevelDB 运行库
+**/*.userdb/
+**/*.userdb.old/
+**/*.userdb.txt
+
+# 大体积语法模型（超 GitHub 100MB 限制，通过 setup.ps1 -DownloadGram 或手动放入）
+setting/*.gram
+
+# 备份与日志
+*.log
+*.bak
+*.bak-*
+*.old
+lua-db-backup-*/
+backup-*/

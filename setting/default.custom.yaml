@@ -1,0 +1,14 @@
+customization:
+  distribution_code_name: Weasel
+  distribution_version: 0.17.4
+  generator: "Rime::SwitcherSettings"
+  modified_time: "Fri Feb 20 21:38:18 2026"
+  rime_version: 1.13.1
+patch:
+  "menu/page_size": 10
+  schema_list:
+    - {schema: wanxiang}
+    - {schema: clover}
+    - {schema: wanxiang_english}
+    - {schema: wanxiang_pro}
+  "style/color_scheme": espagna
