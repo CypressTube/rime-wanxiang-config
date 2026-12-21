@@ -254,70 +254,6 @@ local function get_schema_conf(env)
     return conf
 end
 
-local function ensure_connected(env)
-    if env._se_connected then return end
-    env._se_connected = true
-    env.memory = env.memory or {}
-
-    local context = env.engine.context
-    if not context then return end
-
-    local curr = context.input or ""
-    if env.lookup_key and find(curr, env.lookup_key, 1, true) then
-        env.block_derivation = true
-    else
-        env.block_derivation = false
-    end
-    if curr ~= "" and env.comp_start_time == nil then
-        env.comp_start_time = get_now()
-    end
-
-    env.update_notifier = context.update_notifier:connect(function(ctx)
-        local curr_input = ctx.input
-        if env.lookup_key and find(curr_input, env.lookup_key, 1, true) then
-            env.block_derivation = true
-        else
-            env.block_derivation = false
-        end
-        if curr_input == "" then
-            env.comp_start_time = nil
-            env.memory = {}
-        elseif env.comp_start_time == nil then
-            env.comp_start_time = get_now()
-        end
-    end)
-    env.commit_notifier = context.commit_notifier:connect(function(ctx)
-        local commit_text = ctx:get_commit_text()
-        local text_no_space = gsub(commit_text, "%s", "")
-        local is_eng = is_ascii_phrase_fast(text_no_space)
-        if find(text_no_space, "[/\\\\]$") then
-            env.sticky_countdown = STICKY_BUFFER_SIZE
-            is_eng = false 
-        elseif env.sticky_countdown > 0 then
-            if is_eng then
-                env.sticky_countdown = env.sticky_countdown - 1
-                is_eng = false 
-            else
-                env.sticky_countdown = 0
-            end
-        elseif is_eng then
-            local clean = gsub(commit_text, "%s+$", ""):lower()
-            if no_spacing_words[clean] then
-                is_eng = false
-            end
-        end
-        env.prev_commit_is_eng = is_eng
-        if is_eng then
-            env.last_commit_time = get_now()
-        else
-            env.last_commit_time = 0
-        end
-        ctx:set_property("english_spacing", "")
-        env.block_derivation = false
-        env.memory = {}
-    end)
-end
-
 function F.init(env)
     local conf = get_schema_conf(env)
     env.memory = nil
@@ -334,17 +270,60 @@ function F.init(env)
     env.spacing_active = false  
     env.decision_locked = false 
     env.sticky_countdown = 0
-    env._se_connected = false
+    if env.engine.context then
+        env.update_notifier = env.engine.context.update_notifier:connect(function(ctx)
+            local curr_input = ctx.input
+            if env.lookup_key and find(curr_input, env.lookup_key, 1, true) then
+                env.block_derivation = true
+            else
+                env.block_derivation = false
+            end
+            if curr_input == "" then
+                env.comp_start_time = nil
+                env.memory = nil
+            elseif env.comp_start_time == nil then
+                env.comp_start_time = get_now()
+            end
+        end)
+        env.commit_notifier = env.engine.context.commit_notifier:connect(function(ctx)
+            local commit_text = ctx:get_commit_text()
+            local text_no_space = gsub(commit_text, "%s", "")
+            local is_eng = is_ascii_phrase_fast(text_no_space)
+            if find(text_no_space, "[/\\\\]$") then
+                env.sticky_countdown = STICKY_BUFFER_SIZE
+                is_eng = false 
+            elseif env.sticky_countdown > 0 then
+                if is_eng then
+                    env.sticky_countdown = env.sticky_countdown - 1
+                    is_eng = false 
+                else
+                    env.sticky_countdown = 0
+                end
+            elseif is_eng then
+                local clean = gsub(commit_text, "%s+$", ""):lower()
+                if no_spacing_words[clean] then
+                    is_eng = false
+                end
+            end
+            env.prev_commit_is_eng = is_eng
+            if is_eng then
+                env.last_commit_time = get_now()
+            else
+                env.last_commit_time = 0
+            end
+            ctx:set_property("english_spacing", "")
+            env.block_derivation = false
+            env.memory = nil
+        end)
+    end
 end
 function F.fini(env)
     if env.update_notifier then env.update_notifier:disconnect(); env.update_notifier = nil end
     if env.commit_notifier then env.commit_notifier:disconnect(); env.commit_notifier = nil end
-    env._se_connected = false
     env.memory = nil
 end
 
 function F.func(input, env)
-    ensure_connected(env)
     local ctx = env.engine.context
     local curr_input = ctx.input
     if not has_letters(curr_input) then
@@ -353,6 +332,7 @@ function F.func(input, env)
         end
         return 
     end
+    env.memory = env.memory or {}
     -- ===
     local has_valid_candidate = false
     local best_candidate_saved = false

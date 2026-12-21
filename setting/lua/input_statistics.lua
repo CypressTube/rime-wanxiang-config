@@ -287,12 +287,12 @@ end
 -- -----------------------------------------------------------------------------
 -- Init & Fini
 -- -----------------------------------------------------------------------------
-local function ensure_stat_connected(env)
-    if env._stat_connected then return end
-    env._stat_connected = true
+local function init(env)
+    ensure_db_open()
+    if env.stat_notifier then env.stat_notifier:disconnect(); env.stat_notifier = nil end
     local ctx = env.engine.context
-    env.stat_notifier = ctx.commit_notifier:connect(function(ctx)
-        local commit_text = ctx:get_commit_text()
+    env.stat_notifier = ctx.commit_notifier:connect(function(c)
+        local commit_text = c:get_commit_text()
         if not commit_text or commit_text == "" then return end
         if commit_text:sub(1, 1) == "/" then return end
         if commit_text:find("^[※◉]") then return end
@@ -300,7 +300,7 @@ local function ensure_stat_connected(env)
         local hanzi_len = get_pure_chinese_length(commit_text)
         if hanzi_len == 0 then return end
         
-        local script_text = ctx:get_script_text() or ""
+        local script_text = c:get_script_text() or ""
         local code_len = string.len(script_text)
         if code_len == 0 then code_len = hanzi_len * 2 end 
 
@@ -315,23 +315,15 @@ local function ensure_stat_connected(env)
     end)
 end
 
-local function init(env)
-    ensure_db_open()
-    if env.stat_notifier then env.stat_notifier:disconnect(); env.stat_notifier = nil end
-    env._stat_connected = false
-end
-
 local function fini(env)
     if env.stat_notifier then 
         env.stat_notifier:disconnect() 
         env.stat_notifier = nil
     end
-    env._stat_connected = false
     -- 不主动 close：db 为多窗口共享实例，窗口销毁时关闭会导致其他会话重开与并发竞态损坏
 end
 
 local function translator(input, seg, env)
-    ensure_stat_connected(env)
     if input:sub(1, 1) ~= "/" then return end
     
     local summary = ""

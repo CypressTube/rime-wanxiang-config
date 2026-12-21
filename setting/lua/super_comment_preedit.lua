@@ -276,8 +276,10 @@ end
 
 -- 这个模块主要用于将滤镜阶段未修改前的注释或者 preedit
 -- 存到上下文变量里，按键处理阶段使用；update_notifier 保证一致性
-local function ensure_sv_connected(env)
-    if env._sv_ctx_conn then return end
+function SV.init(env)
+    env._sv_seq_sig          = ""
+    env._sv_last_pre         = ""
+    env._saved_input_for_seq = ""
     local ctx = env.engine.context
     env._sv_ctx_conn = ctx.update_notifier:connect(function(c)
         local raw_in = front_input(c)
@@ -297,13 +299,6 @@ local function ensure_sv_connected(env)
         c:set_property("sequence_preedit_val", pre)
         env._sv_seq_sig = sig
     end)
-end
-
-function SV.init(env)
-    env._sv_seq_sig          = nil
-    env._sv_last_pre         = nil
-    env._saved_input_for_seq = nil
-    env._sv_ctx_conn         = nil
 end
 
 -- 断开 notifier，清理状态
@@ -329,7 +324,6 @@ function SV.update_preedit(env, preedit)
         return
     end
 
-    ensure_sv_connected(env)
     if env._saved_input_for_seq ~= raw_in then
         env._saved_input_for_seq = raw_in
         env._sv_last_pre         = preedit

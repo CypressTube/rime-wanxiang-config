@@ -330,8 +330,20 @@ local function get_schema_conf(env)
     return conf
 end
 
-local function ensure_notifier(env)
-    if env.notifier then return end
+function f.init(env)
+    local conf = get_schema_conf(env)
+    env.conf = conf
+    env.enable_tone = conf.enable_tone
+    env.data_sources = conf.data_sources
+    env.has_db = conf.has_db
+    env.has_comment = conf.has_comment
+    env.db_table = conf.db_table
+    env.main_projection = conf.main_projection
+    env.xlit_projection = conf.xlit_projection
+    env.comment_split_ptrn = conf.comment_split_ptrn
+    env.search_key_str = conf.search_key_str
+    env.search_key_alt = conf.search_key_alt
+    env.tag = conf.tag
     env.notifier = env.engine.context.select_notifier:connect(function(ctx)
         local input = ctx.input
         local code = input:match('^(.-)' .. env.search_key_alt)
@@ -347,23 +359,6 @@ local function ensure_notifier(env)
             ctx:commit()
         end
     end)
-end
-
-function f.init(env)
-    local conf = get_schema_conf(env)
-    env.conf = conf
-    env.enable_tone = conf.enable_tone
-    env.data_sources = conf.data_sources
-    env.has_db = conf.has_db
-    env.has_comment = conf.has_comment
-    env.db_table = conf.db_table
-    env.main_projection = conf.main_projection
-    env.xlit_projection = conf.xlit_projection
-    env.comment_split_ptrn = conf.comment_split_ptrn
-    env.search_key_str = conf.search_key_str
-    env.search_key_alt = conf.search_key_alt
-    env.tag = conf.tag
-    env.notifier = nil
 end
 
 function f.func(input, env)
@@ -382,7 +377,6 @@ function f.func(input, env)
     local ctx_input = env.engine.context.input
     local s_start, s_end = ctx_input:find(env.search_key_alt, 1, false)
     if not s_start then for cand in input:iter() do yield(cand) end return end
-    ensure_notifier(env)
     local fuma = ctx_input:sub(s_end + 1)
     if #fuma == 0 then for cand in input:iter() do yield(cand) end return end
 

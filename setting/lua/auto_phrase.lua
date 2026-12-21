@@ -54,12 +54,17 @@ function AP.is_chinese_only(text)
     return true
 end
 
-local function ensure_ap_ready(env)
-    if env._ap_ready then return end
-    env._ap_ready = true
+function AP.init(env)
+    local config = env.engine.schema.config
+    local ctx    = env.engine.context
 
-    local ctx = env.engine.context
-    if env._enable_cn_memory then
+    -- 中文自动造词的开关（只控制 add_user_dict）
+    local enable_auto_phrase =
+        config:get_bool("add_user_dict/enable_auto_phrase") or false
+    local enable_user_dict  =
+        config:get_bool("add_user_dict/enable_user_dict") or false
+
+    if enable_auto_phrase and enable_user_dict then
         env.memory = Memory(env.engine, env.engine.schema, "add_user_dict")
     else
         env.memory = nil
@@ -76,21 +81,6 @@ local function ensure_ap_ready(env)
             reset_comment_cache()
         end)
     end
-end
-
-function AP.init(env)
-    local config = env.engine.schema.config
-
-    -- 中文自动造词的开关（只控制 add_user_dict）
-    local enable_auto_phrase =
-        config:get_bool("add_user_dict/enable_auto_phrase") or false
-    local enable_user_dict  =
-        config:get_bool("add_user_dict/enable_user_dict") or false
-
-    env._enable_cn_memory = (enable_auto_phrase and enable_user_dict)
-    env._ap_ready = false
-    env.memory = nil
-    env.en_memory = nil
 end
 
 function AP.fini(env)
@@ -113,8 +103,6 @@ function AP.fini(env)
         env.en_memory:disconnect()
         env.en_memory = nil
     end
-
-    env._ap_ready = false
 end
 
 function AP.save_comment_cache(cand, genuine)
@@ -134,8 +122,6 @@ end
 
 -- 入口
 function AP.func(input, env)
-    ensure_ap_ready(env)
-
     local use_comment_cache = env.memory ~= nil  -- 只有中文造词才需要缓存注释
 
     for cand in input:iter() do
